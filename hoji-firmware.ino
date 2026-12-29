@@ -4,6 +4,7 @@
 #include <HTTPClient.h>
 #include "certs.h"
 #include <ArduinoJson.h>
+#include "printer.h"
 
 const char* API_BASE_URL = "https://api.nijoos.com/jobs";
 
@@ -12,73 +13,6 @@ bool wifiConnecting = false;
 unsigned long wifiConnectStartedAt = 0;
 const unsigned long WIFI_CONNECT_TIMEOUT = 15000;
 const unsigned long POLL_INTERVAL = 30000;
-
-void printSafeText(const char* text) {
-  if (text == nullptr) {
-    return;
-  }
-
-  for (size_t i = 0; text[i] != '\0'; i++) {
-    uint8_t c = static_cast<uint8_t>(text[i]);
-
-    if (c >= 0x20 && c <= 0x7E) {
-      Serial2.write(c);
-    }
-  }
-
-  Serial2.write('\n');
-}
-
-void printDocument(JsonArray lines) {
-  for (JsonObject line : lines) {
-    const char* text = line["text"] | "";
-    const char* fontSize = line["fontSize"] | "normal";
-    const char* align = line["align"] | "left";
-    bool bold = line["bold"] | false;
-
-    uint8_t alignment = 0;
-
-    if (strcmp(align, "center") == 0) {
-      alignment = 1;
-    } else if (strcmp(align, "right") == 0) {
-      alignment = 2;
-    }
-
-    uint8_t size = 0x00;
-
-    if (strcmp(fontSize, "large") == 0) {
-      size = 0x11;
-    }
-
-    Serial2.write(0x1B);
-    Serial2.write(0x61);
-    Serial2.write(alignment);
-
-    Serial2.write(0x1B);
-    Serial2.write(0x45);
-    Serial2.write(bold ? 1 : 0);
-
-    Serial2.write(0x1D);
-    Serial2.write(0x21);
-    Serial2.write(size);
-
-    printSafeText(text);
-  }
-
-  Serial2.write(0x1B);
-  Serial2.write(0x45);
-  Serial2.write(0);
-
-  Serial2.write(0x1D);
-  Serial2.write(0x21);
-  Serial2.write(0);
-
-  Serial2.write('\n');
-  Serial2.write('\n');
-  Serial2.write('\n');
-
-  Serial2.flush();
-}
 
 bool acknowledgeJob(int jobId) {
   if (WiFi.status() != WL_CONNECTED) {
@@ -196,12 +130,7 @@ void pollJob() {
 void setup() {
   Serial.begin(115200);
 
-  Serial2.begin(9600, SERIAL_8N1, -1, 17);
-  delay(2000);
-
-  const uint8_t reset[] = { 0x1B, 0x40 };
-  Serial2.write(reset, sizeof(reset));
-  Serial2.flush();
+  initializePrinter();
 
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);
